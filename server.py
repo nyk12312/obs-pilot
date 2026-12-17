@@ -655,5 +655,12 @@ def obs_elevated_copy(source_dir: str, dest_subdir: str = "") -> str:
     return "UAC prompt shown; copy runs after approval" if rc > 32 else f"not started (code {rc})"
 
 
+try:
+    from platforms import tools as _platform_tools
+    _platform_tools.register(mcp)
+except Exception as _e:  # OBS tools keep working if a platform module breaks
+    logging.getLogger("obs-pilot").warning("platform tools not loaded: %s", _e)
+
+
 if __name__ == "__main__":
     mcp.run()

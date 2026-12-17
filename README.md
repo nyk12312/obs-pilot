@@ -42,10 +42,30 @@ Rules:
 - Settings dialog blocks OBS: open it with `obs_ui_do(..., wait=False)`, close it with OK/Abbrechen/Cancel.
 - `obs_ui_do` `keys`/`select` post messages to the OBS window only; `click_input`/`type_keys` move the real mouse, last resort.
 - Config edits keep a `<file>.bak-mcp` from before the first change. Secrets are masked in reads.
-- Not possible: Twitch/YouTube account login (user does it in OBS).
+- Streaming accounts in OBS itself (Settings > Stream) stay the user's; the platform tools below use their own login.
+
+## Agent: streaming platforms
+
+Twitch, YouTube, Kick, TikTok, Facebook through their official APIs.
+
+1. `stream_setup` creates `~/.obs-pilot/apps.json` (user-only, outside the repo) and opens it in Notepad. The user registers an app in each platform's developer console (`stream_platforms` lists the URLs), sets the redirect URL `http://localhost:3000/callback`, and pastes client id + secret into the file. Secrets never go through chat.
+2. `stream_login(platform)` opens the consent page; the user approves. Token stored in `~/.obs-pilot/tokens.json`, refreshed automatically, never returned.
+3. Use:
+
+| Tool | Twitch | YouTube | Kick | TikTok | Facebook |
+|---|---|---|---|---|---|
+| `stream_info` live, title, category, tags, viewers | yes | yes (broadcast) | yes | no API | yes (Page live) |
+| `stream_set_info` title, category, tags, language | all | title, category, tags, description | title, category, tags | no API | title, description |
+| `stream_category_search` | yes | yes | yes | - | - |
+| `stream_stats` | followers, subs | subscribers, views | subs | followers, likes | Page followers |
+| `stream_clip`, `stream_marker`, `stream_poll` | yes | - | - | - | - |
+| `stream_upload` | - | video/Short (default private) | - | draft to the app inbox | - |
+| `stream_api` raw call within granted scopes | yes | yes | yes | yes | yes |
+
+Scopes are chosen for stream work only: no private data (email, whispers, DMs), no account-critical rights (stream key, mods/editors, bans, deleting videos), nothing that speaks as the owner (chat, announcements, public posts). `stream_logout` revokes. Posting publicly only on the owner's word.
 
 ## Files
 
-`server.py` MCP server · `bridge.lua` in-OBS executor · `lib.lua` hotkeys/docks via FFI · `ui.py` UI Automation · `docks.py` Qt dock layout builder · `setup.py` installer
+`server.py` MCP server · `platforms/` streaming-platform APIs · `bridge.lua` in-OBS executor · `lib.lua` hotkeys/docks via FFI · `ui.py` UI Automation · `docks.py` Qt dock layout builder · `setup.py` installer
 
 MIT
