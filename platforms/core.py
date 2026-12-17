@@ -24,7 +24,8 @@ HOME = Path(os.environ.get("OBS_PILOT_HOME", Path.home() / ".obs-pilot"))
 APPS = HOME / "apps.json"
 TOKENS = HOME / "tokens.json"
 REDIRECT = os.environ.get("OBS_PILOT_REDIRECT", "http://localhost:3000/callback")
-SECRET_KEYS = {"access_token", "refresh_token", "client_secret", "page_token", "id_token"}
+SECRET_KEYS = {"access_token", "refresh_token", "client_secret", "page_token", "id_token",
+               "stream_key", "key", "api_url"}
 
 _lock = threading.RLock()
 _pending: dict[str, dict] = {}
@@ -64,22 +65,25 @@ def _save(p: Path, data: dict):
         _restrict(p)
 
 
-def apps_template(names: list[str], labels: dict[str, str]) -> Path:
+def apps_template(platforms) -> Path:
     """Create or extend apps.json with empty entries for every platform."""
     with _lock:
         data = _load(APPS)
-        for n in names:
-            data.setdefault(n, {"client_id": "", "client_secret": ""})
-        data["_help"] = ("Fill client_id and client_secret per platform from its developer "
-                         f"console. Redirect URL to register everywhere: {REDIRECT}")
+        for p in platforms:
+            entry = data.setdefault(p.name, {})
+            for f in p.app_fields:
+                entry.setdefault(f, "")
+        data["_help"] = ("Fill the empty values per platform (see stream_platforms for where to get "
+                         f"them). OAuth redirect URL to register in every developer console: {REDIRECT}")
         _save(APPS, data)
     return APPS
 
 
-def app(name: str) -> dict:
+def app(name: str, fields=("client_id",)) -> dict:
     a = _load(APPS).get(name) or {}
-    if not a.get("client_id"):
-        raise ApiError(f"{name}: no client_id in {APPS}. Run stream_setup first.")
+    missing = [f for f in fields if not a.get(f)]
+    if missing:
+        raise ApiError(f"{name}: {', '.join(missing)} missing in {APPS}. Run stream_setup first.")
     return a
 
 
@@ -159,7 +163,12 @@ def start_login(platform, wait: float = 120) -> str:
     localhost. Returns once the login finished or after `wait` seconds (the
     listener keeps running up to 10 minutes; check stream_platforms)."""
     name = platform.name
-    a = app(name)
+    a = app(name, platform.app_fields)
+    if platform.key_auth:
+        tok = platform.connect(a)
+        tok["obtained_at"] = int(time.time())
+        save_token(name, tok)
+        return f"{platform.label}: connected"
     state = secrets.token_urlsafe(24)
     verifier, challenge = pkce(platform.hex_pkce) if platform.uses_pkce else (None, None)
     url = platform.authorize_url(a, REDIRECT, state, challenge)
@@ -237,7 +246,7 @@ def access(platform) -> dict:
         if exp and exp - time.time() < 120:
             if not tok.get("refresh_token"):
                 raise ApiError(f"{platform.label}: token expired. Run stream_login('{platform.name}').")
-            new = platform.refresh(app(platform.name), tok)
+            new = platform.refresh(app(platform.name, platform.app_fields), tok)
             keep = {k: v for k, v in tok.items() if k not in new}
             tok = {**keep, **new, "obtained_at": int(time.time())}
             save_token(platform.name, tok)

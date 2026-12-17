@@ -4,12 +4,18 @@ import subprocess
 from . import core
 from .core import ApiError
 from .facebook import Facebook
+from .instagram import Instagram
 from .kick import Kick
+from .owncast import Owncast
+from .restream import Restream
+from .rumble import Rumble
 from .tiktok import TikTok
+from .trovo import Trovo
 from .twitch import Twitch
 from .youtube import YouTube
 
-PLATFORMS = {p.name: p for p in (Twitch(), YouTube(), Kick(), TikTok(), Facebook())}
+PLATFORMS = {p.name: p for p in (Twitch(), YouTube(), Kick(), TikTok(), Facebook(), Instagram(),
+                                  Trovo(), Restream(), Owncast(), Rumble())}
 
 
 def _one(name: str):
@@ -41,13 +47,15 @@ def register(mcp):
     @mcp.tool()
     def stream_platforms() -> list:
         """Streaming platforms obs-pilot can drive (Twitch, YouTube, Kick, TikTok,
-        Facebook): app configured?, connected account, granted scopes, features,
+        Facebook, Instagram, Trovo, Restream, Owncast, Rumble): app configured?, connected account, granted scopes, features,
         limits. Start here."""
         apps = core._load(core.APPS)
         out = []
         for p in PLATFORMS.values():
             t = core.token(p.name) or {}
-            out.append({"platform": p.name, "app_configured": bool((apps.get(p.name) or {}).get("client_id")),
+            a = apps.get(p.name) or {}
+            out.append({"platform": p.name, "app_configured": all(a.get(f) for f in p.app_fields),
+                        "needs": p.app_fields, "auth": "key" if p.key_auth else "oauth",
                         "connected": bool(t), "account": t.get("display_name") or t.get("login"),
                         "scopes": t.get("scope") or p.scopes, "features": p.features,
                         "developer_console": p.console, "notes": p.notes,
@@ -56,11 +64,11 @@ def register(mcp):
 
     @mcp.tool()
     def stream_setup(open_editor: bool = True) -> dict:
-        """Create ~/.obs-pilot/apps.json (user-only file) with empty client_id /
-        client_secret per platform and open it in Notepad for the owner to fill.
+        """Create ~/.obs-pilot/apps.json (user-only file) with the empty values
+        each platform needs (client id/secret, or server URL/key) and open it in Notepad for the owner to fill.
         Secrets never go through chat. Returns the redirect URL to register in
         every developer console."""
-        path = core.apps_template(list(PLATFORMS), {})
+        path = core.apps_template(PLATFORMS.values())
         if open_editor:
             subprocess.Popen(["notepad.exe", str(path)])
         return {"file": str(path), "redirect_url": core.REDIRECT,
@@ -80,7 +88,7 @@ def register(mcp):
         if not t:
             return f"{p.label}: not connected"
         try:
-            p.revoke(core.app(p.name), t)
+            p.revoke(core.app(p.name, p.app_fields), t)
         except ApiError as e:
             core.save_token(p.name, None)
             return f"{p.label}: deleted locally; revoke failed ({e})"

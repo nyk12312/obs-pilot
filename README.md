@@ -46,23 +46,30 @@ Rules:
 
 ## Agent: streaming platforms
 
-Twitch, YouTube, Kick, TikTok, Facebook through their official APIs.
+Ten platforms through their official APIs: Twitch, YouTube, Kick, TikTok, Facebook, Instagram, Trovo, Restream, Owncast, Rumble.
 
-1. `stream_setup` creates `~/.obs-pilot/apps.json` (user-only, outside the repo) and opens it in Notepad. The user registers an app in each platform's developer console (`stream_platforms` lists the URLs), sets the redirect URL `http://localhost:3000/callback`, and pastes client id + secret into the file. Secrets never go through chat.
-2. `stream_login(platform)` opens the consent page; the user approves. Token stored in `~/.obs-pilot/tokens.json`, refreshed automatically, never returned.
+1. `stream_setup` creates `~/.obs-pilot/apps.json` (readable only by the Windows user, outside the repo) and opens it in Notepad. The user fills the values `stream_platforms` lists per platform: client id + secret from the platform's developer console (OAuth platforms, redirect URL `http://localhost:3000/callback`), or server URL + token (Owncast), or the personal API URL (Rumble). Secrets never go through chat.
+2. `stream_login(platform)` opens the consent page (OAuth) or checks the values (key platforms). Tokens go to `~/.obs-pilot/tokens.json`, refresh automatically, are never returned.
 3. Use:
 
-| Tool | Twitch | YouTube | Kick | TikTok | Facebook |
-|---|---|---|---|---|---|
-| `stream_info` live, title, category, tags, viewers | yes | yes (broadcast) | yes | no API | yes (Page live) |
-| `stream_set_info` title, category, tags, language | all | title, category, tags, description | title, category, tags | no API | title, description |
-| `stream_category_search` | yes | yes | yes | - | - |
-| `stream_stats` | followers, subs | subscribers, views | subs | followers, likes | Page followers |
-| `stream_clip`, `stream_marker`, `stream_poll` | yes | - | - | - | - |
-| `stream_upload` | - | video/Short (default private) | - | draft to the app inbox | - |
-| `stream_api` raw call within granted scopes | yes | yes | yes | yes | yes |
+| | info | set_info | category search | stats | other | login |
+|---|---|---|---|---|---|---|
+| Twitch | live, title, category, tags, viewers | title, category, tags, language | yes | followers, subs | clip, marker, poll, `stream_api` | OAuth |
+| YouTube | live broadcast, viewers | title, description, category, tags | yes | subscribers, views | upload video/Short (default private) | OAuth + PKCE |
+| Kick | live, title, category, tags, viewers | title, category, tags | yes | subs | `stream_api` | OAuth + PKCE |
+| TikTok | no LIVE API | no LIVE API | - | followers, likes, videos | upload as draft to the app inbox | OAuth + PKCE |
+| Facebook | Page live video, viewers | title, description | - | Page followers | `stream_api` | OAuth |
+| Instagram | is live (read only) | no API | - | followers, posts | `stream_api` | OAuth (Facebook app) |
+| Trovo | live, title, category, viewers | title, category, language | yes | followers, subs | `stream_api` | OAuth |
+| Restream | channels, enabled, titles | title, description on all enabled channels | - | - | `stream_api` | OAuth |
+| Owncast | live, title, tags, viewers | title | - | viewers | `stream_api` | server URL + access token |
+| Rumble | live, title, viewers, recent chat | read only | - | followers | - | personal API URL |
 
-Scopes are chosen for stream work only: no private data (email, whispers, DMs), no account-critical rights (stream key, mods/editors, bans, deleting videos), nothing that speaks as the owner (chat, announcements, public posts). `stream_logout` revokes. Posting publicly only on the owner's word.
+`stream_set_info(platforms="all", ...)` sets every connected platform in one call; `stream_info`, `stream_stats` the same. `stream_api` makes any other call within the granted scopes.
+
+Scopes are for stream work only: no private data (email, whispers, DMs), no account-critical rights (stream key, mods/editors, bans, deleting videos), nothing that speaks as the owner (chat, announcements, public posts). `stream_logout` revokes. Posting publicly only on the owner's word.
+
+Not included: X (Livestream API exists, but scopes and access tier are not public enough to build against), LinkedIn Live (approved partners only), DLive and Bilibili (no official API).
 
 ## Files
 

@@ -14,6 +14,11 @@ class Platform:
     api_base = ""
     features: list[str] = []
     notes = ""
+    app_fields = ["client_id", "client_secret"]  # what the owner puts in apps.json
+    key_auth = False      # True: no OAuth, connect() checks the values from apps.json
+
+    def connect(self, app: dict) -> dict:
+        raise NotImplementedError
 
     # --- oauth ---
     def authorize_url(self, app: dict, redirect: str, state: str, challenge: str | None) -> str:
